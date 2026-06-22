@@ -91,6 +91,23 @@ prisma/
 
 Compatible with Vercel, Railway, and other Node.js hosting platforms.
 
+## Deploy on Vercel
+
+1. Go to [vercel.com](https://vercel.com) and sign in with GitHub.
+2. Click **Add New Project** and import [gabrielW-tablet/clothing-site](https://github.com/gabrielW-tablet/clothing-site).
+3. Add these environment variables in Vercel project settings:
+   - `DATABASE_URL` — Use [Vercel Postgres](https://vercel.com/docs/storage/vercel-postgres) or [Neon](https://neon.tech) (SQLite does not work on Vercel serverless).
+   - `NEXTAUTH_SECRET` — Run `openssl rand -base64 32` or use any long random string.
+   - `NEXTAUTH_URL` — Your Vercel URL (e.g. `https://your-app.vercel.app`).
+   - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — Optional, for Google sign-in.
+4. Deploy. Vercel will run `npm run build` automatically.
+
+After first deploy, run database setup against your production DB:
+```bash
+npx prisma db push
+npx tsx prisma/seed.ts
+```
+
 ## License
 
 Private — Callistus Clothing
