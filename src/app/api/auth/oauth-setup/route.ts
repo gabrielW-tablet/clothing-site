@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { getGoogleRedirectUri, getSiteUrl } from "@/lib/site-url";
+import {
+  getGoogleJavaScriptOrigins,
+  getGoogleRedirectUri,
+  getGoogleRedirectUris,
+  getSiteUrl,
+} from "@/lib/site-url";
 import { isGoogleAuthEnabled } from "@/lib/auth";
 
 export async function GET() {
@@ -10,14 +15,16 @@ export async function GET() {
     googleEnabled: isGoogleAuthEnabled,
     siteUrl,
     googleRedirectUri,
+    googleRedirectUris: getGoogleRedirectUris(),
+    googleJavaScriptOrigins: getGoogleJavaScriptOrigins(),
     googleConsoleUrl: "https://console.cloud.google.com/apis/credentials",
-    instructions: [
-      "Open Google Cloud Console → APIs & Services → Credentials",
-      "Click your OAuth 2.0 Client ID (Web application)",
-      "Under Authorized redirect URIs, click Add URI",
-      `Paste exactly: ${googleRedirectUri}`,
-      "Click Save — changes can take 1–5 minutes",
-      "For Vercel, also add: https://YOUR-SITE.vercel.app/api/auth/callback/google",
+    fixAccessBlocked: [
+      "Open Google Cloud Console → Credentials",
+      "Click your OAuth 2.0 Client ID (type: Web application)",
+      "Authorized JavaScript origins — add each origin listed below",
+      "Authorized redirect URIs — add each redirect URI listed below",
+      "Click Save, wait 2–5 minutes, then try again",
+      "Always open the site at http://localhost:3000 (not an IP address)",
     ],
   });
 }

@@ -12,6 +12,8 @@ type GoogleSignInButtonProps = {
 
 type OAuthSetup = {
   googleRedirectUri: string;
+  googleRedirectUris: string[];
+  googleJavaScriptOrigins: string[];
   googleConsoleUrl: string;
 };
 
@@ -24,7 +26,7 @@ export function GoogleSignInButton({
   const [available, setAvailable] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [setup, setSetup] = useState<OAuthSetup | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
 
   const authError = searchParams.get("error");
   const showRedirectHelp =
@@ -55,11 +57,10 @@ export function GoogleSignInButton({
     await signIn("google", { callbackUrl });
   };
 
-  const copyRedirectUri = async () => {
-    if (!setup?.googleRedirectUri) return;
-    await navigator.clipboard.writeText(setup.googleRedirectUri);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const copyText = async (text: string) => {
+    await navigator.clipboard.writeText(text);
+    setCopied(text);
+    setTimeout(() => setCopied(null), 2000);
   };
 
   if (available === null) {
@@ -84,34 +85,7 @@ export function GoogleSignInButton({
   return (
     <div className={className}>
       {showRedirectHelp && setup && (
-        <div className="mb-4 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
-          <p className="font-semibold mb-2">Google Error: redirect_uri_mismatch</p>
-          <p className="mb-2">
-            Add this <strong>exact</strong> URL in{" "}
-            <a
-              href={setup.googleConsoleUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-gold underline"
-            >
-              Google Cloud Console
-            </a>{" "}
-            → your OAuth client → <strong>Authorized redirect URIs</strong>:
-          </p>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 break-all rounded bg-white px-2 py-1 text-[11px] border border-amber-200">
-              {setup.googleRedirectUri}
-            </code>
-            <button
-              type="button"
-              onClick={copyRedirectUri}
-              className="shrink-0 rounded border border-amber-400 px-2 py-1 text-[11px] font-medium hover:bg-amber-100"
-            >
-              {copied ? "Copied!" : "Copy"}
-            </button>
-          </div>
-          <p className="mt-2 text-amber-800">Save in Google Console, wait 1–5 minutes, then try again.</p>
-        </div>
+        <GoogleAccessBlockedHelp setup={setup} copied={copied} onCopy={copyText} />
       )}
 
       <button
@@ -123,6 +97,64 @@ export function GoogleSignInButton({
         <GoogleIcon />
         {loading ? "Connecting..." : "Continue with Google"}
       </button>
+
+      <p className="mt-2 text-center text-[11px] text-luxury-muted">
+        Use <strong className="text-luxury-black">http://localhost:3000</strong> in your browser (not an IP address).
+      </p>
+    </div>
+  );
+}
+
+function GoogleAccessBlockedHelp({
+  setup,
+  copied,
+  onCopy,
+}: {
+  setup: OAuthSetup;
+  copied: string | null;
+  onCopy: (text: string) => void;
+}) {
+  return (
+    <div className="mb-4 rounded border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-950">
+      <p className="font-semibold mb-1">Access blocked — Error 400: redirect_uri_mismatch</p>
+      <p className="mb-3">
+        Fix in{" "}
+        <a
+          href={setup.googleConsoleUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium underline"
+        >
+          Google Cloud Console
+        </a>{" "}
+        → your OAuth client → add <strong>all</strong> of these:
+      </p>
+
+      <p className="font-medium mb-1">Authorized JavaScript origins:</p>
+      <ul className="mb-3 space-y-1">
+        {setup.googleJavaScriptOrigins.map((origin) => (
+          <li key={origin} className="flex items-center gap-2">
+            <code className="flex-1 break-all rounded bg-white px-2 py-0.5 border border-red-200">{origin}</code>
+            <button type="button" onClick={() => onCopy(origin)} className="shrink-0 text-[10px] underline">
+              {copied === origin ? "Copied" : "Copy"}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <p className="font-medium mb-1">Authorized redirect URIs:</p>
+      <ul className="space-y-1">
+        {setup.googleRedirectUris.map((uri) => (
+          <li key={uri} className="flex items-center gap-2">
+            <code className="flex-1 break-all rounded bg-white px-2 py-0.5 border border-red-200">{uri}</code>
+            <button type="button" onClick={() => onCopy(uri)} className="shrink-0 text-[10px] underline">
+              {copied === uri ? "Copied" : "Copy"}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <p className="mt-3 text-red-800">Click Save in Google Console, wait 2–5 minutes, then try again.</p>
     </div>
   );
 }

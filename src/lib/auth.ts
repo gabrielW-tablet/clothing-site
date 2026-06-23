@@ -15,7 +15,8 @@ export function normalizeEmail(email: string) {
 
 export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
-  trustHost: true,
+  // Only trust request host on Vercel — locally always use NEXTAUTH_URL (localhost)
+  trustHost: process.env.VERCEL === "1",
   session: { strategy: "jwt" },
   pages: {
     signIn: "/login",
