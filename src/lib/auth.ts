@@ -9,8 +9,13 @@ const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 export const isGoogleAuthEnabled = Boolean(googleClientId && googleClientSecret);
 
+export function normalizeEmail(email: string) {
+  return email.trim().toLowerCase();
+}
+
 export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
+  trustHost: true,
   session: { strategy: "jwt" },
   pages: {
     signIn: "/login",
@@ -22,6 +27,14 @@ export const authOptions: NextAuthOptions = {
           GoogleProvider({
             clientId: googleClientId!,
             clientSecret: googleClientSecret!,
+            allowDangerousEmailAccountLinking: true,
+            authorization: {
+              params: {
+                prompt: "select_account",
+                access_type: "online",
+                response_type: "code",
+              },
+            },
           }),
         ]
       : []),
@@ -32,24 +45,28 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null;
+        try {
+          if (!credentials?.email || !credentials?.password) return null;
 
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email },
-        });
+          const email = normalizeEmail(credentials.email);
+          const user = await prisma.user.findUnique({ where: { email } });
 
-        if (!user?.password) return null;
+          if (!user?.password) return null;
 
-        const isValid = await bcrypt.compare(credentials.password, user.password);
-        if (!isValid) return null;
+          const isValid = await bcrypt.compare(credentials.password, user.password);
+          if (!isValid) return null;
 
-        return {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          image: user.image,
-          role: user.role,
-        };
+          return {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            image: user.image,
+            role: user.role,
+          };
+        } catch (error) {
+          console.error("Credentials authorize error:", error);
+          return null;
+        }
       },
     }),
   ],
@@ -57,60 +74,69 @@ export const authOptions: NextAuthOptions = {
     async signIn({ user, account }) {
       if (account?.provider !== "google" || !user.email) return true;
 
-      const existing = await prisma.user.findUnique({
-        where: { email: user.email },
-        select: { id: true },
-      });
+      try {
+        const email = normalizeEmail(user.email);
 
-      const dbUser = await prisma.user.upsert({
-        where: { email: user.email },
-        create: {
-          email: user.email,
-          name: user.name || user.email.split("@")[0],
-          image: user.image,
-          emailVerified: new Date(),
-        },
-        update: {
-          ...(user.name ? { name: user.name } : {}),
-          ...(user.image ? { image: user.image } : {}),
-        },
-      });
+        const existing = await prisma.user.findUnique({
+          where: { email },
+          select: { id: true },
+        });
 
-      await prisma.account.upsert({
-        where: {
-          provider_providerAccountId: {
+        const dbUser = await prisma.user.upsert({
+          where: { email },
+          create: {
+            email,
+            name: user.name || email.split("@")[0],
+            image: user.image,
+            emailVerified: new Date(),
+          },
+          update: {
+            ...(user.name ? { name: user.name } : {}),
+            ...(user.image ? { image: user.image } : {}),
+            emailVerified: new Date(),
+          },
+        });
+
+        await prisma.account.upsert({
+          where: {
+            provider_providerAccountId: {
+              provider: account.provider,
+              providerAccountId: account.providerAccountId,
+            },
+          },
+          create: {
+            userId: dbUser.id,
+            type: account.type,
             provider: account.provider,
             providerAccountId: account.providerAccountId,
+            access_token: account.access_token,
+            expires_at: account.expires_at,
+            token_type: account.token_type,
+            scope: account.scope,
+            id_token: account.id_token,
           },
-        },
-        create: {
-          userId: dbUser.id,
-          type: account.type,
-          provider: account.provider,
-          providerAccountId: account.providerAccountId,
-          access_token: account.access_token,
-          expires_at: account.expires_at,
-          token_type: account.token_type,
-          scope: account.scope,
-          id_token: account.id_token,
-        },
-        update: {
-          access_token: account.access_token,
-          expires_at: account.expires_at,
-        },
-      });
-
-      user.id = dbUser.id;
-      (user as { role?: string }).role = dbUser.role;
-
-      if (!existing) {
-        await notifyNewAccount({
-          name: dbUser.name,
-          email: dbUser.email,
+          update: {
+            access_token: account.access_token,
+            expires_at: account.expires_at,
+          },
         });
-      }
 
-      return true;
+        user.id = dbUser.id;
+        user.email = dbUser.email;
+        (user as { role?: string }).role = dbUser.role;
+
+        if (!existing) {
+          await notifyNewAccount({
+            name: dbUser.name,
+            email: dbUser.email,
+          });
+        }
+
+        return true;
+      } catch (error) {
+        console.error("Google signIn callback error:", error);
+        return false;
+      }
     },
     async jwt({ token, user, account, trigger, session }) {
       if (user) {
@@ -120,14 +146,19 @@ export const authOptions: NextAuthOptions = {
       }
 
       if (token.email && (!token.id || !token.role || account?.provider === "google")) {
-        const dbUser = await prisma.user.findUnique({
-          where: { email: token.email },
-          select: { id: true, role: true, image: true },
-        });
-        if (dbUser) {
-          token.id = dbUser.id;
-          token.role = dbUser.role;
-          token.image = dbUser.image ?? token.picture;
+        try {
+          const dbUser = await prisma.user.findUnique({
+            where: { email: normalizeEmail(token.email as string) },
+            select: { id: true, role: true, image: true, name: true },
+          });
+          if (dbUser) {
+            token.id = dbUser.id;
+            token.role = dbUser.role;
+            token.image = dbUser.image ?? token.picture;
+            token.name = dbUser.name;
+          }
+        } catch (error) {
+          console.error("JWT callback error:", error);
         }
       }
 

@@ -23,10 +23,14 @@ function LoginForm() {
     (authError === "OAuthAccountNotLinked"
       ? "This email is already registered. Please sign in with your password."
       : authError === "OAuthSignin" || authError === "Configuration"
-        ? "Google sign-in failed. Please try again."
-        : authError
-          ? "Sign in failed. Please try again."
-          : "");
+        ? "Google sign-in failed. Check GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and NEXTAUTH_URL in Vercel."
+        : authError === "AccessDenied"
+          ? "Google sign-in was cancelled or denied."
+          : authError === "Callback"
+            ? "Google sign-in callback failed. Add your Vercel URL to Google Console redirect URIs."
+            : authError
+              ? "Sign in failed. Please try again."
+              : "");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,7 +38,7 @@ function LoginForm() {
     setLoading(true);
 
     const result = await signIn("credentials", {
-      email,
+      email: email.trim().toLowerCase(),
       password,
       redirect: false,
     });

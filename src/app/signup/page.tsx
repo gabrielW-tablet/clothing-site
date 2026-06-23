@@ -43,7 +43,11 @@ function SignupForm() {
       return;
     }
 
-    const signInResult = await signIn("credentials", { email, password, redirect: false });
+    const signInResult = await signIn("credentials", {
+      email: email.trim().toLowerCase(),
+      password,
+      redirect: false,
+    });
 
     if (signInResult?.error) {
       setError("Account created! Please sign in with your email and password.");
