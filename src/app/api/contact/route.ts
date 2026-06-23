@@ -5,7 +5,13 @@ import { sendContactEmail, isEmailConfigured } from "@/lib/email";
 export async function POST(req: Request) {
   try {
     if (!isEmailConfigured()) {
-      return NextResponse.json({ error: "Contact email is not set up." }, { status: 503 });
+      return NextResponse.json(
+        {
+          error:
+            "Email is not configured yet. Add GMAIL_APP_PASSWORD or WEB3FORMS_ACCESS_KEY in your environment variables.",
+        },
+        { status: 503 }
+      );
     }
 
     const body = await req.json();

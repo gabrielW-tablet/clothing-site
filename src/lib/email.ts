@@ -5,16 +5,16 @@ function gmailUser() {
   return process.env.GMAIL_USER || CONTACT_EMAIL;
 }
 
-function useGmailSmtp() {
+function hasGmailSmtpConfig() {
   return Boolean(gmailUser() && process.env.GMAIL_APP_PASSWORD);
 }
 
-function useWeb3Forms() {
+function hasWeb3FormsConfig() {
   return Boolean(process.env.WEB3FORMS_ACCESS_KEY);
 }
 
 export function isEmailConfigured() {
-  return Boolean(CONTACT_EMAIL);
+  return Boolean(CONTACT_EMAIL && (hasGmailSmtpConfig() || hasWeb3FormsConfig()));
 }
 
 function getTransporter() {
@@ -87,7 +87,7 @@ async function deliverEmail(options: {
   customerEmail?: string;
   customerAutoresponse?: string;
 }) {
-  if (useGmailSmtp()) {
+  if (hasGmailSmtpConfig()) {
     const transporter = getTransporter();
     const from = gmailUser()!;
 
@@ -117,7 +117,7 @@ async function deliverEmail(options: {
     ...(options.replyTo ? { replyto: options.replyTo, email: options.replyTo } : {}),
   };
 
-  if (useWeb3Forms()) {
+  if (hasWeb3FormsConfig()) {
     await sendWeb3Forms(payload, options.subject);
     return;
   }
