@@ -28,6 +28,7 @@ export const authOptions: NextAuthOptions = {
             clientId: googleClientId!,
             clientSecret: googleClientSecret!,
             allowDangerousEmailAccountLinking: true,
+            httpOptions: { timeout: 20000 },
             authorization: {
               params: {
                 prompt: "select_account",
