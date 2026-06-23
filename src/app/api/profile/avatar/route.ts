@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 
 const MAX_SIZE = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const IS_SERVERLESS = Boolean(process.env.VERCEL);
 
 export async function POST(req: Request) {
   try {
@@ -33,30 +34,41 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Image must be 5MB or smaller" }, { status: 400 });
     }
 
-    const ext = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
-    const filename = `${session.user.id}.${ext}`;
-    const uploadDir = path.join(process.cwd(), "public", "uploads", "avatars");
-    await mkdir(uploadDir, { recursive: true });
-
-    const existing = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { image: true },
-    });
-
-    if (existing?.image?.startsWith("/uploads/avatars/")) {
-      const imagePath = existing.image.split("?")[0];
-      const oldPath = path.join(process.cwd(), "public", imagePath);
-      try {
-        await unlink(oldPath);
-      } catch {
-        /* previous file may not exist */
-      }
-    }
-
     const buffer = Buffer.from(await file.arrayBuffer());
-    await writeFile(path.join(uploadDir, filename), buffer);
+    let imageUrl: string;
 
-    const imageUrl = `/uploads/avatars/${filename}?v=${Date.now()}`;
+    if (IS_SERVERLESS) {
+      if (file.size > 500 * 1024) {
+        return NextResponse.json(
+          { error: "On the live site, images must be 500KB or smaller" },
+          { status: 400 }
+        );
+      }
+      imageUrl = `data:${file.type};base64,${buffer.toString("base64")}`;
+    } else {
+      const ext = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+      const filename = `${session.user.id}.${ext}`;
+      const uploadDir = path.join(process.cwd(), "public", "uploads", "avatars");
+      await mkdir(uploadDir, { recursive: true });
+
+      const existing = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { image: true },
+      });
+
+      if (existing?.image?.startsWith("/uploads/avatars/")) {
+        const imagePath = existing.image.split("?")[0];
+        const oldPath = path.join(process.cwd(), "public", imagePath);
+        try {
+          await unlink(oldPath);
+        } catch {
+          /* previous file may not exist */
+        }
+      }
+
+      await writeFile(path.join(uploadDir, filename), buffer);
+      imageUrl = `/uploads/avatars/${filename}?v=${Date.now()}`;
+    }
 
     const user = await prisma.user.update({
       where: { id: session.user.id },
@@ -77,7 +89,8 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json(user);
-  } catch {
+  } catch (error) {
+    console.error("Avatar upload error:", error);
     return NextResponse.json({ error: "Failed to upload profile image" }, { status: 500 });
   }
 }

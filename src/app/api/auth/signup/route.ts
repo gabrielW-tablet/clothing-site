@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { signupSchema } from "@/lib/validations";
+import { notifyNewAccount } from "@/lib/email";
 
 export async function POST(req: Request) {
   try {
@@ -29,8 +30,15 @@ export async function POST(req: Request) {
       select: { id: true, name: true, email: true, role: true },
     });
 
+    await notifyNewAccount({ name, email });
+
     return NextResponse.json({ user }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
+  } catch (error) {
+    console.error("Signup error:", error);
+    const message =
+      error instanceof Error && error.message.includes("connect")
+        ? "Database connection failed. Please try again shortly."
+        : "Something went wrong. Please try again.";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

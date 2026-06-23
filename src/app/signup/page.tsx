@@ -43,10 +43,21 @@ function SignupForm() {
       return;
     }
 
-    await signIn("credentials", { email, password, redirect: false });
+    const signInResult = await signIn("credentials", { email, password, redirect: false });
+
+    if (signInResult?.error) {
+      setError("Account created! Please sign in with your email and password.");
+      setLoading(false);
+      router.push("/login");
+      return;
+    }
 
     if (avatarFile) {
-      await uploadAvatar(avatarFile);
+      try {
+        await uploadAvatar(avatarFile);
+      } catch {
+        /* avatar is optional — account still works */
+      }
     }
 
     setLoading(false);

@@ -223,6 +223,62 @@ export async function sendOrderInquiryEmail(payload: OrderInquiryPayload) {
   });
 }
 
+export async function sendWelcomeEmail(payload: { name: string; email: string }) {
+  await deliverEmail({
+    subject: "Welcome to Calisstus",
+    replyTo: CONTACT_EMAIL,
+    customerEmail: payload.email,
+    customerAutoresponse: `Hi ${payload.name},\n\nWelcome to ${SITE_NAME}! Your account is ready. Browse our collections and enjoy luxury fashion.\n\n— ${SITE_NAME}`,
+    fields: {
+      name: payload.name,
+      customer_email: payload.email,
+      event: "new_account_welcome",
+    },
+    text: `Welcome ${payload.name}! Your ${SITE_NAME} account was created successfully.`,
+    html: `
+      <h2>Welcome to ${escapeHtml(SITE_NAME)}</h2>
+      <p>Hi ${escapeHtml(payload.name)},</p>
+      <p>Your account has been created successfully. You can now shop, save wishlists, and track orders.</p>
+      <p>— ${escapeHtml(SITE_NAME)}</p>
+    `,
+  });
+}
+
+export async function sendNewAccountAdminEmail(payload: { name: string; email: string }) {
+  await deliverEmail({
+    subject: `New account: ${payload.name}`,
+    replyTo: payload.email,
+    fields: {
+      name: payload.name,
+      customer_email: payload.email,
+      event: "new_account_admin_alert",
+    },
+    text: `New user registered:\nName: ${payload.name}\nEmail: ${payload.email}`,
+    html: `
+      <h2>New account registered</h2>
+      <p><strong>Name:</strong> ${escapeHtml(payload.name)}</p>
+      <p><strong>Email:</strong> ${escapeHtml(payload.email)}</p>
+    `,
+  });
+}
+
+/** Sends welcome + admin emails without failing signup if delivery is unavailable. */
+export async function notifyNewAccount(payload: { name: string; email: string }) {
+  if (!isEmailConfigured()) return;
+
+  try {
+    await sendWelcomeEmail(payload);
+  } catch (error) {
+    console.error("Welcome email error:", error);
+  }
+
+  try {
+    await sendNewAccountAdminEmail(payload);
+  } catch (error) {
+    console.error("Admin new-account email error:", error);
+  }
+}
+
 export async function sendOrderNotificationEmail(payload: OrderNotificationPayload) {
   const itemsSummary = payload.items
     .map(

@@ -3,12 +3,14 @@ import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "./prisma";
+import { notifyNewAccount } from "./email";
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 export const isGoogleAuthEnabled = Boolean(googleClientId && googleClientSecret);
 
 export const authOptions: NextAuthOptions = {
+  secret: process.env.NEXTAUTH_SECRET,
   session: { strategy: "jwt" },
   pages: {
     signIn: "/login",
@@ -55,6 +57,11 @@ export const authOptions: NextAuthOptions = {
     async signIn({ user, account }) {
       if (account?.provider !== "google" || !user.email) return true;
 
+      const existing = await prisma.user.findUnique({
+        where: { email: user.email },
+        select: { id: true },
+      });
+
       const dbUser = await prisma.user.upsert({
         where: { email: user.email },
         create: {
@@ -95,6 +102,13 @@ export const authOptions: NextAuthOptions = {
 
       user.id = dbUser.id;
       (user as { role?: string }).role = dbUser.role;
+
+      if (!existing) {
+        await notifyNewAccount({
+          name: dbUser.name,
+          email: dbUser.email,
+        });
+      }
 
       return true;
     },
