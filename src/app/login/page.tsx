@@ -23,7 +23,7 @@ function LoginForm() {
     (authError === "OAuthAccountNotLinked"
       ? "This email is already registered. Please sign in with your password."
       : authError === "OAuthSignin" || authError === "Configuration"
-        ? "Google sign-in failed. Check GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and NEXTAUTH_URL in Vercel."
+        ? "Google redirect URI mismatch — add the callback URL below to Google Console (see yellow box)."
         : authError === "AccessDenied"
           ? "Google sign-in was cancelled or denied."
           : authError === "Callback"

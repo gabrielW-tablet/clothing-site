@@ -10,6 +10,11 @@ type GoogleSignInButtonProps = {
   className?: string;
 };
 
+type OAuthSetup = {
+  googleRedirectUri: string;
+  googleConsoleUrl: string;
+};
+
 export function GoogleSignInButton({
   mode = "signin",
   callbackUrl: callbackOverride,
@@ -18,12 +23,25 @@ export function GoogleSignInButton({
   const searchParams = useSearchParams();
   const [available, setAvailable] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
+  const [setup, setSetup] = useState<OAuthSetup | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const authError = searchParams.get("error");
+  const showRedirectHelp =
+    authError === "OAuthSignin" ||
+    authError === "Callback" ||
+    authError === "Configuration";
 
   useEffect(() => {
     fetch("/api/auth/providers")
       .then((res) => res.json())
       .then((providers) => setAvailable(Boolean(providers.google)))
       .catch(() => setAvailable(false));
+
+    fetch("/api/auth/oauth-setup")
+      .then((res) => res.json())
+      .then((data) => setSetup(data))
+      .catch(() => setSetup(null));
   }, []);
 
   const callbackUrl =
@@ -35,6 +53,13 @@ export function GoogleSignInButton({
     if (!available) return;
     setLoading(true);
     await signIn("google", { callbackUrl });
+  };
+
+  const copyRedirectUri = async () => {
+    if (!setup?.googleRedirectUri) return;
+    await navigator.clipboard.writeText(setup.googleRedirectUri);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   if (available === null) {
@@ -57,15 +82,48 @@ export function GoogleSignInButton({
   }
 
   return (
-    <button
-      type="button"
-      onClick={handleGoogleSignIn}
-      disabled={loading}
-      className={`flex w-full items-center justify-center gap-3 border border-page-dark/50 bg-surface-elevated px-4 py-3 text-sm font-medium transition-colors hover:border-gold hover:bg-surface disabled:opacity-60 ${className ?? ""}`}
-    >
-      <GoogleIcon />
-      {loading ? "Connecting..." : "Continue with Google"}
-    </button>
+    <div className={className}>
+      {showRedirectHelp && setup && (
+        <div className="mb-4 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+          <p className="font-semibold mb-2">Google Error: redirect_uri_mismatch</p>
+          <p className="mb-2">
+            Add this <strong>exact</strong> URL in{" "}
+            <a
+              href={setup.googleConsoleUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-gold underline"
+            >
+              Google Cloud Console
+            </a>{" "}
+            → your OAuth client → <strong>Authorized redirect URIs</strong>:
+          </p>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 break-all rounded bg-white px-2 py-1 text-[11px] border border-amber-200">
+              {setup.googleRedirectUri}
+            </code>
+            <button
+              type="button"
+              onClick={copyRedirectUri}
+              className="shrink-0 rounded border border-amber-400 px-2 py-1 text-[11px] font-medium hover:bg-amber-100"
+            >
+              {copied ? "Copied!" : "Copy"}
+            </button>
+          </div>
+          <p className="mt-2 text-amber-800">Save in Google Console, wait 1–5 minutes, then try again.</p>
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={handleGoogleSignIn}
+        disabled={loading}
+        className="flex w-full items-center justify-center gap-3 border border-page-dark/50 bg-surface-elevated px-4 py-3 text-sm font-medium transition-colors hover:border-gold hover:bg-surface disabled:opacity-60"
+      >
+        <GoogleIcon />
+        {loading ? "Connecting..." : "Continue with Google"}
+      </button>
+    </div>
   );
 }
 
