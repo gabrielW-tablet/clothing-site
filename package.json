@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "node scripts/set-schema.mjs && prisma generate && next dev",
-    "build": "node scripts/set-schema.mjs && prisma generate && prisma db push && next build",
+    "dev": "node scripts/prepare-prisma.mjs && next dev",
+    "build": "node scripts/prepare-prisma.mjs build",
     "start": "next start",
     "lint": "next lint",
-    "db:push": "node scripts/set-schema.mjs && prisma db push",
+    "db:push": "node scripts/prepare-prisma.mjs && npx prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "images:download": "node scripts/download-collection-images.mjs && node scripts/fill-missing-images.mjs",
     "images:styles": "node scripts/download-style-photos.mjs",
@@ -17,7 +17,7 @@
     "images:shows": "node scripts/sync-show-site.mjs",
     "images:sync": "npm run images:children && npm run images:mens && npm run images:womens && npm run images:shows",
     "db:studio": "prisma studio",
-    "postinstall": "node scripts/set-schema.mjs && prisma generate"
+    "postinstall": "node scripts/prepare-prisma.mjs"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.7.4",

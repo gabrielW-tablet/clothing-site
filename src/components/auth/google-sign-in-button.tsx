@@ -17,6 +17,13 @@ type OAuthSetup = {
   googleConsoleUrl: string;
 };
 
+type AuthStatus = {
+  onVercel: boolean;
+  googleReady: boolean;
+  missing: string[];
+  configTarget: string;
+};
+
 export function GoogleSignInButton({
   mode = "signin",
   callbackUrl: callbackOverride,
@@ -26,6 +33,7 @@ export function GoogleSignInButton({
   const [available, setAvailable] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [setup, setSetup] = useState<OAuthSetup | null>(null);
+  const [status, setStatus] = useState<AuthStatus | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
   const authError = searchParams.get("error");
@@ -44,6 +52,11 @@ export function GoogleSignInButton({
       .then((res) => res.json())
       .then((data) => setSetup(data))
       .catch(() => setSetup(null));
+
+    fetch("/api/auth/status")
+      .then((res) => res.json())
+      .then((data) => setStatus(data))
+      .catch(() => setStatus(null));
   }, []);
 
   const callbackUrl =
@@ -70,14 +83,28 @@ export function GoogleSignInButton({
   }
 
   if (!available) {
+    const target = status?.configTarget ?? "your environment variables";
+    const missing = status?.missing?.filter((k) => k.startsWith("GOOGLE")) ?? [
+      "GOOGLE_CLIENT_ID",
+      "GOOGLE_CLIENT_SECRET",
+    ];
+
     return (
-      <div className={`rounded border border-page-dark/40 bg-surface px-4 py-3 text-xs text-luxury-muted text-center ${className ?? ""}`}>
-        <p className="font-medium text-luxury-black mb-1">Google Sign-In</p>
-        <p>
-          Add <span className="font-medium">GOOGLE_CLIENT_ID</span> and{" "}
-          <span className="font-medium">GOOGLE_CLIENT_SECRET</span> to your{" "}
-          <span className="font-medium">.env</span> file, then restart the server.
+      <div className={`rounded border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 ${className ?? ""}`}>
+        <p className="font-semibold mb-1">Google Sign-In not configured on live site</p>
+        <p className="mb-2">
+          Add these in <strong>{target}</strong>, then <strong>Redeploy</strong>:
         </p>
+        <ul className="list-disc pl-4 space-y-0.5 mb-2 font-mono text-[11px]">
+          {missing.map((key) => (
+            <li key={key}>{key.split(" ")[0]}</li>
+          ))}
+        </ul>
+        {status?.onVercel && (
+          <p className="text-amber-800">
+            Vercel does not use your local .env file — keys must be added in the Vercel dashboard.
+          </p>
+        )}
       </div>
     );
   }
@@ -98,9 +125,11 @@ export function GoogleSignInButton({
         {loading ? "Connecting..." : "Continue with Google"}
       </button>
 
-      <p className="mt-2 text-center text-[11px] text-luxury-muted">
-        Use <strong className="text-luxury-black">http://localhost:3000</strong> in your browser (not an IP address).
-      </p>
+      {setup && !setup.googleRedirectUri.includes("localhost") && (
+        <p className="mt-2 text-center text-[11px] text-luxury-muted">
+          Add <code className="text-[10px]">{setup.googleRedirectUri}</code> in Google Console redirect URIs.
+        </p>
+      )}
     </div>
   );
 }
@@ -118,31 +147,13 @@ function GoogleAccessBlockedHelp({
     <div className="mb-4 rounded border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-950">
       <p className="font-semibold mb-1">Access blocked — Error 400: redirect_uri_mismatch</p>
       <p className="mb-3">
-        Fix in{" "}
-        <a
-          href={setup.googleConsoleUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-medium underline"
-        >
+        In{" "}
+        <a href={setup.googleConsoleUrl} target="_blank" rel="noopener noreferrer" className="font-medium underline">
           Google Cloud Console
-        </a>{" "}
-        → your OAuth client → add <strong>all</strong> of these:
+        </a>
+        , add your live site URL:
       </p>
-
-      <p className="font-medium mb-1">Authorized JavaScript origins:</p>
-      <ul className="mb-3 space-y-1">
-        {setup.googleJavaScriptOrigins.map((origin) => (
-          <li key={origin} className="flex items-center gap-2">
-            <code className="flex-1 break-all rounded bg-white px-2 py-0.5 border border-red-200">{origin}</code>
-            <button type="button" onClick={() => onCopy(origin)} className="shrink-0 text-[10px] underline">
-              {copied === origin ? "Copied" : "Copy"}
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <p className="font-medium mb-1">Authorized redirect URIs:</p>
+      <p className="font-medium mb-1">Authorized redirect URIs (required):</p>
       <ul className="space-y-1">
         {setup.googleRedirectUris.map((uri) => (
           <li key={uri} className="flex items-center gap-2">
@@ -153,8 +164,7 @@ function GoogleAccessBlockedHelp({
           </li>
         ))}
       </ul>
-
-      <p className="mt-3 text-red-800">Click Save in Google Console, wait 2–5 minutes, then try again.</p>
+      <p className="mt-3 text-red-800">Save in Google Console, wait 2–5 minutes, redeploy, then try again.</p>
     </div>
   );
 }

@@ -1,7 +1,12 @@
 /** Base URL for NextAuth callbacks — no trailing slash. */
 export function getSiteUrl() {
-  const url = process.env.NEXTAUTH_URL?.trim() || "http://localhost:3000";
-  return url.replace(/\/$/, "");
+  const fromEnv = process.env.NEXTAUTH_URL?.trim();
+  if (fromEnv) return fromEnv.replace(/\/$/, "");
+
+  const vercel = process.env.VERCEL_URL?.trim();
+  if (vercel) return `https://${vercel.replace(/\/$/, "")}`;
+
+  return "http://localhost:3000";
 }
 
 export function getGoogleRedirectUri() {
@@ -24,4 +29,8 @@ export function getGoogleJavaScriptOrigins() {
   const siteUrl = getSiteUrl();
   if (siteUrl.startsWith("http")) origins.add(siteUrl);
   return [...origins];
+}
+
+export function isProductionDeploy() {
+  return process.env.VERCEL === "1" || process.env.NODE_ENV === "production";
 }
