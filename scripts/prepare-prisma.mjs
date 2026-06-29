@@ -7,6 +7,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, "..");
 const envPath = resolve(root, ".env");
 
+/** Prisma validate only — not used for real connections during postinstall */
+const PLACEHOLDER_DATABASE_URL =
+  "postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder";
+
 function loadEnvFile() {
   if (!existsSync(envPath)) return;
 
@@ -44,13 +48,19 @@ function deriveDirectUrl(databaseUrl) {
   return direct.replace(/\?$/, "");
 }
 
-function applySchema() {
-  const databaseUrl = process.env.DATABASE_URL ?? "";
-  const usePostgres = databaseUrl.startsWith("postgres");
+function applySchema({ isBuild }) {
+  const onVercel = process.env.VERCEL === "1";
+  const realDatabaseUrl = (process.env.DATABASE_URL ?? "").trim();
+  const hasRealPostgres = realDatabaseUrl.startsWith("postgres");
+  const usePostgres = hasRealPostgres || onVercel;
 
-  if (process.env.VERCEL === "1" && !usePostgres) {
+  // Only enforce DATABASE_URL during the full build — not during npm postinstall
+  if (isBuild && onVercel && !hasRealPostgres) {
     console.error(
-      "[prisma] On Vercel, DATABASE_URL must be your Supabase PostgreSQL URL (starts with postgresql://)"
+      "[prisma] Missing DATABASE_URL on Vercel.\n" +
+        "  → Vercel → Project → Settings → Environment Variables\n" +
+        "  → Add DATABASE_URL = your Supabase postgresql:// connection string\n" +
+        "  → Redeploy"
     );
     process.exit(1);
   }
@@ -62,13 +72,20 @@ function applySchema() {
   );
 
   console.log(`[prisma] Using ${usePostgres ? "PostgreSQL" : "SQLite"} schema`);
-  return { usePostgres, databaseUrl };
+
+  const env = { ...process.env };
+  if (usePostgres && !hasRealPostgres) {
+    env.DATABASE_URL = PLACEHOLDER_DATABASE_URL;
+    console.log("[prisma] postinstall: placeholder DATABASE_URL for prisma generate");
+  }
+
+  return { usePostgres, realDatabaseUrl: hasRealPostgres ? realDatabaseUrl : null, env };
 }
 
 loadEnvFile();
-const { usePostgres, databaseUrl } = applySchema();
 
-const env = { ...process.env };
+const isBuild = process.argv[2] === "build";
+const { usePostgres, realDatabaseUrl, env } = applySchema({ isBuild });
 
 try {
   execSync("npx prisma generate", { cwd: root, env, stdio: "inherit" });
@@ -77,11 +94,9 @@ try {
   process.exit(1);
 }
 
-const command = process.argv[2];
-
-if (command === "build") {
-  if (usePostgres) {
-    const migrationUrl = deriveDirectUrl(databaseUrl);
+if (isBuild) {
+  if (usePostgres && realDatabaseUrl) {
+    const migrationUrl = deriveDirectUrl(realDatabaseUrl);
     const migrationEnv = { ...env, DATABASE_URL: migrationUrl };
 
     try {
