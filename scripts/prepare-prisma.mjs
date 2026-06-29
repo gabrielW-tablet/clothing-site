@@ -31,6 +31,7 @@ function loadEnvFile() {
   }
 }
 
+/** Supabase pooler (6543) → direct connection (5432) for migrations only */
 function deriveDirectUrl(databaseUrl) {
   if (!databaseUrl.startsWith("postgres")) return databaseUrl;
 
@@ -40,14 +41,19 @@ function deriveDirectUrl(databaseUrl) {
     .replace(/[?&]pgbouncer=true/g, "")
     .replace(/[?&]connection_limit=\d+/g, "");
 
-  direct = direct.replace(/\?$/, "");
-  return direct;
+  return direct.replace(/\?$/, "");
 }
 
 function applySchema() {
   const databaseUrl = process.env.DATABASE_URL ?? "";
-  const usePostgres =
-    process.env.VERCEL === "1" || databaseUrl.startsWith("postgres");
+  const usePostgres = databaseUrl.startsWith("postgres");
+
+  if (process.env.VERCEL === "1" && !usePostgres) {
+    console.error(
+      "[prisma] On Vercel, DATABASE_URL must be your Supabase PostgreSQL URL (starts with postgresql://)"
+    );
+    process.exit(1);
+  }
 
   const template = usePostgres ? "schema.postgresql.prisma" : "schema.sqlite.prisma";
   writeFileSync(
@@ -56,23 +62,17 @@ function applySchema() {
   );
 
   console.log(`[prisma] Using ${usePostgres ? "PostgreSQL" : "SQLite"} schema`);
-
-  if (usePostgres && !process.env.DIRECT_URL?.trim() && databaseUrl) {
-    process.env.DIRECT_URL = deriveDirectUrl(databaseUrl);
-    console.log("[prisma] DIRECT_URL auto-set for Supabase migrations");
-  }
-
-  return usePostgres;
+  return { usePostgres, databaseUrl };
 }
 
 loadEnvFile();
-const usePostgres = applySchema();
+const { usePostgres, databaseUrl } = applySchema();
 
 const env = { ...process.env };
 
 try {
   execSync("npx prisma generate", { cwd: root, env, stdio: "inherit" });
-} catch (error) {
+} catch {
   console.error("[prisma] generate failed");
   process.exit(1);
 }
@@ -81,10 +81,17 @@ const command = process.argv[2];
 
 if (command === "build") {
   if (usePostgres) {
+    const migrationUrl = deriveDirectUrl(databaseUrl);
+    const migrationEnv = { ...env, DATABASE_URL: migrationUrl };
+
     try {
-      execSync("npx prisma db push --skip-generate", { cwd: root, env, stdio: "inherit" });
-    } catch (error) {
-      console.error("[prisma] db push failed — check DATABASE_URL and DIRECT_URL on Vercel");
+      execSync("npx prisma db push --skip-generate", {
+        cwd: root,
+        env: migrationEnv,
+        stdio: "inherit",
+      });
+    } catch {
+      console.error("[prisma] db push failed — check DATABASE_URL on Vercel (Supabase connection string)");
       process.exit(1);
     }
   }

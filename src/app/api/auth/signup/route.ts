@@ -20,10 +20,6 @@ function signupErrorMessage(error: unknown) {
     return "Database tables missing. Redeploy on Vercel so tables are created automatically.";
   }
 
-  if (text.includes("Environment variable not found: DIRECT_URL")) {
-    return "Add DIRECT_URL in Vercel (Supabase direct connection, port 5432), then redeploy.";
-  }
-
   if (process.env.NODE_ENV === "development") {
     return `Signup failed: ${text}`;
   }

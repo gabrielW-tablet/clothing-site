@@ -17,9 +17,6 @@ export async function GET() {
 
   const missing: string[] = [];
   if (!hasDatabase) missing.push("DATABASE_URL");
-  if (isPostgres && !process.env.DIRECT_URL?.trim() && onVercel) {
-    missing.push("DIRECT_URL (or use Supabase pooler URL as DATABASE_URL — we auto-derive DIRECT_URL on build)");
-  }
   if (!hasNextAuthSecret) missing.push("NEXTAUTH_SECRET");
   if (!hasNextAuthUrl) missing.push("NEXTAUTH_URL");
   if (!hasGoogleId) missing.push("GOOGLE_CLIENT_ID");
