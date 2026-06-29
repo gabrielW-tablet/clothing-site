@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isGoogleAuthEnabled } from "@/lib/auth";
+import { getAuthOptions, isGoogleAuthEnabled } from "@/lib/auth";
 
 export async function GET() {
   const hasDatabase = Boolean(process.env.DATABASE_URL?.trim());
@@ -12,7 +12,7 @@ export async function GET() {
   const isPostgres = process.env.DATABASE_URL?.startsWith("postgres") ?? false;
   const onVercel = process.env.VERCEL === "1";
 
-  const googleReady = isGoogleAuthEnabled;
+  const googleReady = isGoogleAuthEnabled();
   const signupReady = hasDatabase && hasNextAuthSecret;
 
   const missing: string[] = [];

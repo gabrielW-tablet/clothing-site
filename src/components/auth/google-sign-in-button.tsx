@@ -43,9 +43,9 @@ export function GoogleSignInButton({
     authError === "Configuration";
 
   useEffect(() => {
-    fetch("/api/auth/providers")
+    fetch("/api/auth/google-config")
       .then((res) => res.json())
-      .then((providers) => setAvailable(Boolean(providers.google)))
+      .then((data) => setAvailable(Boolean(data.enabled)))
       .catch(() => setAvailable(false));
 
     fetch("/api/auth/oauth-setup")
@@ -91,18 +91,19 @@ export function GoogleSignInButton({
 
     return (
       <div className={`rounded border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 ${className ?? ""}`}>
-        <p className="font-semibold mb-1">Google Sign-In not configured on live site</p>
+        <p className="font-semibold mb-1">Google Sign-In is off on this site</p>
         <p className="mb-2">
-          Add these in <strong>{target}</strong>, then <strong>Redeploy</strong>:
+          Your local <code className="text-[10px]">.env</code> does <strong>not</strong> work on Vercel.
+          Add these in <strong>Vercel → Settings → Environment Variables</strong>, then click <strong>Redeploy</strong>:
         </p>
         <ul className="list-disc pl-4 space-y-0.5 mb-2 font-mono text-[11px]">
           {missing.map((key) => (
             <li key={key}>{key.split(" ")[0]}</li>
           ))}
         </ul>
-        {status?.onVercel && (
+        {status?.onVercel !== false && (
           <p className="text-amber-800">
-            Vercel does not use your local .env file — keys must be added in the Vercel dashboard.
+            After redeploy, any Gmail account can sign in. In Google Console → OAuth consent screen → click <strong>Publish app</strong>.
           </p>
         )}
       </div>

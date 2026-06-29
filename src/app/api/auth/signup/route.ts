@@ -76,3 +76,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: signupErrorMessage(error) }, { status: 500 });
   }
 }
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";

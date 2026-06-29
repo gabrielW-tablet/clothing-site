@@ -12,7 +12,7 @@ export async function GET() {
   const googleRedirectUri = getGoogleRedirectUri();
 
   return NextResponse.json({
-    googleEnabled: isGoogleAuthEnabled,
+    googleEnabled: isGoogleAuthEnabled(),
     siteUrl,
     googleRedirectUri,
     googleRedirectUris: getGoogleRedirectUris(),
